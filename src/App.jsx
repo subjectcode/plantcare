@@ -6,51 +6,9 @@ import JadwalHariIni from './component/JadwalHariIni';
 import RiwayatSiram from './component/RiwayatSiram';
 import './App.css';
 
-const DATA_AWAL_TANAMAN = [
-  {
-    id: 4,
-    nama: 'Kamboja Jepang',
-    kategori: 'Sukulen',
-    lokasi: 'Balkon',
-    jadwal_siram: 5,
-    terakhir_siram: '2026-12-27',
-    catatan: 'Letakkan di tempat yang cukup sinar matahari pagi.',
-  },
-  {
-    id: 3,
-    nama: 'Aglonema Merah',
-    kategori: 'Hias Daun',
-    lokasi: 'Ruang Tamu',
-    jadwal_siram: 4,
-    terakhir_siram: '2026-12-23',
-    catatan: 'Hindari sinar matahari langsung agar daun tidak gosong.',
-  },
-  {
-    id: 2,
-    nama: 'Sirih Gading',
-    kategori: 'Gantung',
-    lokasi: 'Teras Depan',
-    jadwal_siram: 3,
-    terakhir_siram: '2026-12-26',
-    catatan: 'Siram saat permukaan tanah mulai kering.',
-  },
-  {
-    id: 1,
-    nama: 'Lidah Mertua',
-    kategori: 'Indoor',
-    lokasi: 'Ruang Tamu',
-    jadwal_siram: 7,
-    terakhir_siram: '2026-12-25',
-    catatan: 'Tahan cahaya rendah, jangan disiram terlalu sering.',
-  },
-];
-
-const DATA_AWAL_RIWAYAT = [
-  { id: 4, tanaman_id: 4, nama_tanaman: 'Kamboja Jepang', kategori: 'Sukulen', tanggal_siram: '2026-12-27', catatan_siram: 'Disiram sesuai jadwal' },
-  { id: 3, tanaman_id: 3, nama_tanaman: 'Aglonema Merah', kategori: 'Hias Daun', tanggal_siram: '2026-12-23', catatan_siram: 'Disiram sesuai jadwal' },
-  { id: 2, tanaman_id: 2, nama_tanaman: 'Sirih Gading', kategori: 'Gantung', tanggal_siram: '2026-12-26', catatan_siram: 'Disiram sesuai jadwal' },
-  { id: 1, tanaman_id: 1, nama_tanaman: 'Lidah Mertua', kategori: 'Indoor', tanggal_siram: '2026-12-25', catatan_siram: 'Disiram sesuai jadwal' },
-];
+const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+const API_TANAMAN = `${BASE_URL}/tanaman.php`;
+const API_RIWAYAT = `${BASE_URL}/riwayat.php`;
 
 function cekStatus(terakhirSiram, jadwalSiram) {
   const tglTerakhir = new Date(terakhirSiram);
@@ -68,68 +26,80 @@ function cekStatus(terakhirSiram, jadwalSiram) {
   return { perluSiram: false, teks: `${selisih} hari lagi` };
 }
 
-function bacaStorage(key, fallback) {
-  try {
-    const tersimpan = localStorage.getItem(key);
-    return tersimpan ? JSON.parse(tersimpan) : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 function App() {
   const [tabAktif, setTabAktif] = useState('koleksi');
-  const [daftarTanaman, setDaftarTanaman] = useState(() => bacaStorage('plantcare_tanaman', DATA_AWAL_TANAMAN));
-  const [daftarRiwayat, setDaftarRiwayat] = useState(() => bacaStorage('plantcare_riwayat', DATA_AWAL_RIWAYAT));
+  const [daftarTanaman, setDaftarTanaman] = useState([]);
+  const [daftarRiwayat, setDaftarRiwayat] = useState([]);
   const [cari, setCari] = useState('');
   const [filterKategori, setFilterKategori] = useState('Semua');
   const [tampilForm, setTampilForm] = useState(false);
   const [dataEdit, setDataEdit] = useState(null);
+  const [error, setError] = useState('');
 
   const hariIni = new Date().toISOString().slice(0, 10);
 
-  useEffect(() => {
-    localStorage.setItem('plantcare_tanaman', JSON.stringify(daftarTanaman));
-  }, [daftarTanaman]);
+  function ambilTanaman() {
+    fetch(API_TANAMAN)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setDaftarTanaman(data);
+          setError('');
+        } else {
+          setDaftarTanaman([]);
+          setError(data.error || 'Gagal memuat data tanaman.');
+        }
+      })
+      .catch(() => {
+        setDaftarTanaman([]);
+        setError('Gagal terhubung ke server API Railway. Pastikan VITE_API_URL di Vercel sudah diisi.');
+      });
+  }
+
+  function ambilRiwayat() {
+    fetch(API_RIWAYAT)
+      .then((res) => res.json())
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setDaftarRiwayat(data);
+        }
+      })
+      .catch(() => {});
+  }
 
   useEffect(() => {
-    localStorage.setItem('plantcare_riwayat', JSON.stringify(daftarRiwayat));
-  }, [daftarRiwayat]);
+    ambilTanaman();
+    ambilRiwayat();
+  }, []);
 
   function handleSimpan(dataForm) {
-    if (dataEdit) {
-      setDaftarTanaman(
-        daftarTanaman.map((item) =>
-          item.id === dataEdit.id ? { ...item, ...dataForm } : item
-        )
-      );
-    } else {
-      const baru = { id: Date.now(), ...dataForm };
-      setDaftarTanaman([baru, ...daftarTanaman]);
-    }
-    setTampilForm(false);
-    setDataEdit(null);
+    const method = dataEdit ? 'PUT' : 'POST';
+    const url = dataEdit ? `${API_TANAMAN}?id=${dataEdit.id}` : API_TANAMAN;
+
+    fetch(url, {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(dataForm),
+    })
+      .then((res) => res.json())
+      .then(() => {
+        setTampilForm(false);
+        setDataEdit(null);
+        ambilTanaman();
+      });
   }
 
   function handleSiram(id) {
-    const target = daftarTanaman.find((item) => item.id === id);
-    if (!target) return;
-
-    setDaftarTanaman(
-      daftarTanaman.map((item) =>
-        item.id === id ? { ...item, terakhir_siram: hariIni } : item
-      )
-    );
-
-    const logBaru = {
-      id: Date.now(),
-      tanaman_id: target.id,
-      nama_tanaman: target.nama,
-      kategori: target.kategori,
-      tanggal_siram: hariIni,
-      catatan_siram: 'Disiram sesuai jadwal',
-    };
-    setDaftarRiwayat([logBaru, ...daftarRiwayat]);
+    fetch(`${API_TANAMAN}?id=${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ aksi: 'siram' }),
+    })
+      .then((res) => res.json())
+      .then(() => {
+        ambilTanaman();
+        ambilRiwayat();
+      });
   }
 
   function handleEdit(tanaman) {
@@ -140,13 +110,24 @@ function App() {
   function handleHapus(tanaman) {
     if (!window.confirm(`Hapus tanaman "${tanaman.nama}"?`)) return;
 
-    setDaftarTanaman(daftarTanaman.filter((item) => item.id !== tanaman.id));
-    setDaftarRiwayat(daftarRiwayat.filter((log) => log.tanaman_id !== tanaman.id));
+    fetch(`${API_TANAMAN}?id=${tanaman.id}`, {
+      method: 'DELETE',
+    })
+      .then((res) => res.json())
+      .then(() => {
+        ambilTanaman();
+        ambilRiwayat();
+      });
   }
 
   function handleHapusRiwayat(id) {
     if (!window.confirm('Hapus catatan riwayat ini?')) return;
-    setDaftarRiwayat(daftarRiwayat.filter((log) => log.id !== id));
+
+    fetch(`${API_RIWAYAT}?id=${id}`, {
+      method: 'DELETE',
+    })
+      .then((res) => res.json())
+      .then(() => ambilRiwayat());
   }
 
   const dataTersaring = daftarTanaman.filter((item) => {
@@ -168,6 +149,8 @@ function App() {
       />
 
       <main className="container">
+        {error && <div className="pesan-error">{error}</div>}
+
         {tabAktif === 'koleksi' && (
           <div>
             <div className="judul-bagian">
