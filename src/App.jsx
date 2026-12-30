@@ -6,9 +6,8 @@ import JadwalHariIni from './component/JadwalHariIni';
 import RiwayatSiram from './component/RiwayatSiram';
 import './App.css';
 
-const BASE_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
-const API_TANAMAN = `${BASE_URL}/tanaman.php`;
-const API_RIWAYAT = `${BASE_URL}/riwayat.php`;
+const API_TANAMAN = '/api/tanaman';
+const API_RIWAYAT = '/api/riwayat';
 
 function cekStatus(terakhirSiram, jadwalSiram) {
   const tglTerakhir = new Date(terakhirSiram);
@@ -52,7 +51,7 @@ function App() {
       })
       .catch(() => {
         setDaftarTanaman([]);
-        setError('Gagal terhubung ke server API Railway. Pastikan VITE_API_URL di Vercel sudah diisi.');
+        setError('Gagal terhubung ke database MySQL. Pastikan Environment Variables Aiven di Vercel sudah diisi.');
       });
   }
 
